@@ -1,7 +1,34 @@
 # Run 8 design: weights versus prompt for the same information (LoRA arm)
 
-Status: DESIGN ONLY (2026-11-27). No code, no data, no run. `PREDICTION_run8.md` is a draft
-and is not registered. Nothing here was executed on a GPU.
+Status: DEFERRED by the author on 2026-11-29 after panel review. No code, no data, no run.
+`PREDICTION_run8.md` is a superseded draft and must not be registered as written.
+
+Why deferred: the single-field ablation is a strong, pre-registered result about the harness and
+answers the question run 8 was meant to help with. The literature leaves the effect of the recipe
+below open rather than predicting a null: HarnessSQL (arXiv 2610.12274) reports that supervised
+fine-tuning alone on 2,512 verified teacher trajectories took a Qwen3-8B SQL agent from 15.5% to
+30.4% on Spider 2.0-SQLite (training and evaluation share databases, not questions), so a positive
+result is plausible at that data budget and no reliable estimate exists for the roughly 750
+trajectories a session here would produce. Two earlier arguments for expecting a null were dropped
+on the panel's review: Lampinen et al. (2505.00661) studies generalization of factual information,
+not an agent's tool-use policy, and its own 8B appendix has fine-tuning ahead on some splits;
+Meta-Tool (2604.20148) tests a hypernetwork that generates LoRA weights, not an adapter trained on
+verified trajectories.
+
+Known flaw in the training recipe below ("Training data for the adapter"): harvesting rollouts with
+the schema shown and deleting the schema from the training prompt teaches the adapter to write
+queries as if it knew the columns of a database it has never seen. What is stripped at training
+time must be behaviour guidance, not information unavailable at test time (OASIS 2609.37915; the
+hint-removal recipes of 2510.01375 and 2608.08570). If this run is ever built, replace that step.
+
+If an adapter is ever trained: evaluate it with both prompts, so frozen and tuned weights are
+crossed with on-demand and upfront schema, on one serving stack with fresh database ids. Make
+LoRA plus upfront schema versus frozen plus upfront schema primary if the question is whether
+training improves the strongest simple system. If the question is whether a learned tool-use
+policy can replace the upfront schema, test a `describe` instruction with the frozen model first.
+
+The next experiment instead is CPU only: re-score the saved ablation predictions on Spider's
+distilled test suites (`rsi/rescore_ablation.py`).
 
 ## Where this comes from
 

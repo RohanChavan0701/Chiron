@@ -1,9 +1,9 @@
-# Predictions for run 8 (DRAFT, not registered)
+# Predictions for run 8 (SUPERSEDED DRAFT, not registered)
 
-**Status.** Draft written 2026-11-27 by the AI assistant at the author's request, before any
-run-8 code or data exists. It becomes a pre-registration only when the author has confirmed or
-edited every number and the file is committed and pushed before the first session starts.
-Design: `RUN8_DESIGN.md`. Sessions: 3, seeds 20261501 to 20261503.
+**Status.** Draft written 2026-11-27 against a design whose training recipe was later found flawed
+(`RUN8_DESIGN.md`, status note). Run 8 was deferred by the author on 2026-11-29. Nothing below is a
+pre-registration; if the run is ever built, the predictions are rewritten against the corrected
+design and confirmed by the author before any session starts. Kept as provenance.
 
 ## Analysis plan (fixed before running)
 

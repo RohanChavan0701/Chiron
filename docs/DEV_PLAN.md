@@ -35,6 +35,11 @@ Working branch: `claude/laughing-ritchie-zafhnk`, open as PR RohanChavan0701/Chi
   an SFT exporter, a training script, and a smoke session before any cap is set. The core
   loop's "LoRA on verified teacher repairs" is not runnable as stated: 11 real verified pairs
   exist in the repo.
+- 2026-11-29, after panel review: run 8 (LoRA arm) deferred; the rationale and the flaw in its
+  training recipe are recorded at the top of `rsi_pilot/RUN8_DESIGN.md`. The next experiment is
+  CPU only: `python -m rsi.rescore_ablation` re-scores the saved ablation predictions on Spider's
+  distilled test suites and adds per-database breakdowns; it needs `data/testsuite/database`
+  (laptop archive). The write-up (`docs/writeup/post.md`) now carries the ablation section.
 - Untracked drafts from 2026-11-09 (`rsi_pilot/PREDICTION_run6.md`, `frozen_v6_smoke.yaml`)
   are stale: run 6 was redesigned (`RUN6_DESIGN.md`) and run. Delete or keep out of git.
 

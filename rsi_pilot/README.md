@@ -492,6 +492,25 @@ the same ceiling, which is why random edits match the proposer. No other single 
 reaches +6 pp on its own. Predictions 1 and 3 held; prediction 2 (BIRD gain smaller than the
 arms') and half of prediction 4 (`sample_rows_only` +4 to +9 pp) were wrong.
 
+**What the traces show (post hoc, not pre-registered, original single-database verifier; computed from
+the committed `runs_v5/s*/ablation/*_{H,B}.json` records, mean over the six sessions).** The baseline
+could fetch the schema table by table; the variant changed how the agent used its tools and how often
+its answer executed:
+
+| Harness | Split | `describe` before first SQL | Final query fails to execute | No SQL submitted |
+|---|---|---|---|---|
+| baseline | H | 60% | 25% | 0.3% |
+| `schema_only` | H | 17% | 4% | 0.8% |
+| baseline | B | 27% | 47% | 0.5% |
+| `schema_only` | B | 8% | 8% | 6.2% |
+
+**Pending (CPU only): test-suite re-score.** Run 5's audit found 19% to 25% of raw Spider passes fail
+on Spider's distilled test-suite databases. The table above is raw. `python -m rsi.rescore_ablation
+--runs runs_v5/s2026121? --testsuite-dir data/testsuite/database` re-scores every saved H pass, pairs
+the corrected numbers per session, and adds per-database and leave-one-database-out breakdowns
+(`tests/test_rescore_ablation.py`, offline). It needs the test-suite databases, which are not in the
+repository.
+
 Code: `rsi/ablate.py`, `scripts/run_ablation.sh`, `scripts/pin_splits_v5.py` (the split files are
 written from run 5's own records: one BIRD gold query, `bird_518`, exceeds the 30 s eligibility
 timeout on slower CPUs, so regeneration is machine-dependent), `cloud/modal_ablation.py` and

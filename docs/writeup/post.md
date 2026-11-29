@@ -364,6 +364,49 @@ intelligence adds nothing measurable at this scale. Whether a frontier proposer 
 source-code edit space does better is the obvious next question, and it is not one these runs
 can answer.
 
+## One field was most of the gain
+
+Run 5 left a question: if random edits found the same twelve points as the proposer, what was
+the twelve points? I registered a one-field ablation before running it (`PREDICTION_schema_only.md`).
+The run-5 baseline shows the agent only the table names and makes it fetch columns with a
+`describe` tool. The ablation scores that baseline next to the same harness with exactly one
+field changed, `schema_upfront: full`, in six replicate sessions, each on a fresh Modal A100,
+fresh baseline and variant in the same session, same 200 held-out Spider tasks and 200 BIRD
+tasks as run 5. Three other single-field variants (two more steps, three sample rows, verify
+before submit) ran alongside.
+
+The one field recovered the gain: +11.6 points on held-out Spider (SD 1.6 over sessions,
+positive in 6 of 6, exact p = 0.031), from 47.8% to 59.4%, and +22.5 points on BIRD, from
+19.8% to 42.3%. Run 5's evolved harnesses had gained +12.1 points on the same Spider tasks in
+a different session on a different GPU, so the comparison with them is context, not a paired
+test, but the magnitudes match. Tokens per task fell 12% on Spider and rose 59% on BIRD,
+where schemas are larger. The other three fields gave +3.3, +0.3 and +0.1 points; none
+survives correction. Of my four registered predictions, two held, one was wrong (I expected
+the BIRD gain to be smaller than the arms', not larger) and one was half wrong (I expected
+sample rows to help).
+
+The saved traces say what changed, and it is not quite "the model lacked the schema": the
+baseline could fetch it, table by table. With the schema up front, the share of Spider
+episodes that called `describe` before writing any SQL fell from 60% to 17%, and the share
+whose final scored query failed to execute fell from 25% to 4%. On BIRD the same two numbers
+went from 27% to 8% and from 47% to 8%, while the share of tasks where the agent submitted no
+query at all rose from 0.5% to 6%. Putting the schema up front changed how the agent used its
+tools and how often its answer was even runnable. These trace numbers are post hoc and use
+the original single-database verifier.
+
+Seven of the eighteen evolved harnesses in run 5 reached 56% to 60% without setting this
+field, so the routes those harnesses took are still open, and nothing here says the other
+kept edits hurt. The claim is narrower and, I think, more useful: one transparent edit to the
+baseline reproduced roughly the magnitude of the search result, and the 32B proposer had no
+measured accuracy advantage over random edits followed by the same execution-score selection
+in that search space.
+
+Two things remain to do on these records, both CPU only. Run 5's audit found that 19% to 25%
+of raw Spider passes fail on Spider's distilled test-suite databases; the ablation's numbers
+above are raw, and its saved predictions allow the stricter re-score without new inference
+(`rsi/rescore_ablation.py`). The same script gives the per-database breakdown, which decides
+whether the gain is spread across the twenty held-out databases or concentrated in a few.
+
 ## What I would tell someone building one of these
 
 1. **Freeze the held-out set before the first run, and make the code refuse to touch it.** A
@@ -395,10 +438,30 @@ are claims. Re-scoring run 4's held-out passes on Spider's test-suite databases 
 both look better than baseline on H while Arm B looks worse than A. And the BIRD hand-label
 sheets that every run has written are still unlabelled.
 
-The run-5 result rests on a weak baseline. The next experiment that would say something new
-is run 5 again with the full schema shown from the start, to see whether anything beyond
-"finding missing defaults" transfers; and a frontier-model proposer, to see whether a better
-proposer beats random edits when the space is small.
+The run-5 result rested on a weak baseline, and the ablation above shows which part of the
+baseline was weak. The experiment that would say something new about the proposer is a
+frontier-model proposer in a larger edit space, to see whether a better proposer beats random
+edits when the space is not eight fields.
+
+A LoRA arm was designed (`rsi_pilot/RUN8_DESIGN.md`) and deferred after a panel review on
+2026-11-29. The ablation is a strong result about the harness; the literature leaves the effect
+of the proposed recipe open rather than predicting a null. HarnessSQL (Yang et al. 2026)
+reports that supervised fine-tuning alone on 2,512 verified teacher trajectories took a Qwen3-8B
+SQL agent from 15.5% to 30.4% on Spider 2.0-SQLite, with training and evaluation sharing
+databases but not questions; that makes a positive result plausible at a larger data budget
+and gives no reliable estimate for the roughly 750 trajectories a run-8 session would have.
+The first design also had a flaw: it harvested rollouts with the schema shown and stripped the
+schema from the training prompt, which would have taught the adapter to guess the columns of
+databases it has never seen. If an adapter is ever trained, it should be evaluated with both
+prompts, so that frozen and tuned weights are crossed with on-demand and upfront schema on the
+same serving stack.
+
+Run 7, on FinQA rather than SQL, is a separate result and stays separate: when the loop picks
+the best of eight edits on 150 selection tasks, even selection with gold labels turned a +5.1
+point selection-set gain into +2.4 points on fresh tasks. A label-free judge multiplied that
+curse by 1.36, close to the 1.37 the variance formula predicted, but the pre-registered test of
+the extra judge effect was inconclusive. The clean finding there is how much selection alone
+inflated the reported gain (`rsi_pilot/RUN7_DESIGN.md`).
 
 ## Related work
 
@@ -412,7 +475,10 @@ false positives. [TraceLift](https://arxiv.org/abs/2605.03862) motivates measuri
 effect on the consumer, which section 3 implements and finds necessary but not sufficient. The
 [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954) is the positive result in this space;
 this work does not reproduce anything like it at the scale of a 1.5B to 12B student and a 14B
-to 32B proposer, and does not claim the method fails at frontier scale.
+to 32B proposer, and does not claim the method fails at frontier scale. [HarnessSQL](https://arxiv.org/abs/2610.12274) is the closest comparison for a
+weights-based route: verified teacher trajectories inside the same multi-turn SQL harness, then
+supervised fine-tuning and execution-reward RL; its supervised stage alone is the figure quoted
+above.
 
 ## Limitations and deviations
 
