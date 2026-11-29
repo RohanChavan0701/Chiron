@@ -399,8 +399,16 @@ is positive on 14 of the 20 held-out databases, tied on 2 and negative on 4, and
 database leaves +10.1 to +14.6 points. `car_1` went from 13 to 45 passes of 138 across the six
 sessions; `world_1`, the largest held-out database by task count, lost 10 of 180. On BIRD the
 gain is positive on all 11 databases (+20.2 to +24.7 points after dropping any one). The
-per-database table is `rsi_pilot/runs_v5/ablation_perdb_raw.md`; the BIRD breakdown was
-computed on the laptop from the same records and is not yet in a committed report.
+per-database tables are in `rsi_pilot/runs_v5/ablation_perdb_raw.md` and
+`rsi_pilot/runs_v5/ablation_testsuite.md`.
+
+Raw execution accuracy flatters Spider: a query can return the right rows on the one evaluation
+database by accident. Re-scoring every saved pass on Spider's distilled test-suite databases
+(post hoc, not pre-registered) failed 18% to 26% of raw passes, about what run 5's audit found,
+and the gain survived it: +11.4 points corrected, 37.0% to 48.4%, positive in 6 of 6 sessions,
+against +11.6 raw. Per database it is still positive on 14 of 20, and dropping any one leaves
++10.0 to +13.9 points. The three other fields shrank to between -0.8 and +1.0 points. BIRD has no
+test suite, so its +22.5 points stands as measured.
 
 Seven of the eighteen evolved harnesses in run 5 reached 56% to 60% without setting this
 field, so the routes those harnesses took are still open, and nothing here says the other

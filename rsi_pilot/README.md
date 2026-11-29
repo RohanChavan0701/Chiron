@@ -511,12 +511,19 @@ leaves +10.1 to +14.6 pp. Largest moves summed over six sessions: `car_1` +32 of
 +22 of 72, `world_1` -10 of 180. Task ids map to databases through the vendored
 `third_party/spider_dev_gold/gold_example.txt` (Spider, CC BY-SA 4.0).
 
-**Pending (CPU only): test-suite re-score.** Run 5's audit found 19% to 25% of raw Spider passes fail
-on Spider's distilled test-suite databases. The table above is raw. `python -m rsi.rescore_ablation
---runs runs_v5/s2026121? --testsuite-dir data/testsuite/database` re-scores every saved H pass, pairs
-the corrected numbers per session, and adds per-database and leave-one-database-out breakdowns
-(`tests/test_rescore_ablation.py`, offline). It needs the test-suite databases, which are not in the
-repository.
+**Test-suite re-score (post hoc, not pre-registered; `runs_v5/ablation_testsuite.md`).** The table
+above is raw. Every saved H pass was re-scored on Spider's distilled test-suite databases
+(`python -m rsi.rescore_ablation`, run on Modal CPU by `cloud/modal_rescore.py` at 7c276f0; zip
+sha256 `9ec24ea8…41da96`; every pass verifiable). 18% to 26% of raw H passes fail the test suite,
+matching run 5's audit (19% to 25%): baseline 22.6%, `schema_only` 18.5%, `steps_only` 25.7%.
+**The primary gain survives:** `schema_only` minus baseline on H is **+11.4 pp corrected** (SD 1.8,
+6/0 sessions, p = 0.031), from 37.0% (SD 1.5) to 48.4% (SD 0.4), against +11.6 pp raw. Per database
+it stays positive on 14 of 20, tied 2, negative 4, and dropping any one database leaves +10.0 to
++13.9 pp (`car_1` +26 of 138, `flight_2` -8 of 42, `world_1` -5 of 180). The other variants shrink
+toward zero: `steps_only` +1.0 pp (Holm 1.00), `verify_only` +0.2, `sample_rows_only` -0.8. BIRD has
+no test suite, so its numbers are unchanged; its per-database breakdown is now committed in the same
+report (positive on 11 of 11, +20.2 to +24.7 pp leave-one-out). Spider is likely in the student's
+pretraining data; the BIRD result is the stronger transfer evidence.
 
 Code: `rsi/ablate.py`, `scripts/run_ablation.sh`, `scripts/pin_splits_v5.py` (the split files are
 written from run 5's own records: one BIRD gold query, `bird_518`, exceeds the 30 s eligibility
