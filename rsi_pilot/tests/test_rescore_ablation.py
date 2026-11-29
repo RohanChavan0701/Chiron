@@ -85,3 +85,18 @@ def test_holm_shown_only_on_non_primary_H_rows():
     assert rows["schema_only/H"].rstrip("|").rstrip().endswith("-")        # primary: uncorrected
     assert rows["steps_only/B"].rstrip("|").rstrip().endswith("-")         # BIRD rows never Holm
     assert not rows["steps_only/H"].rstrip("|").rstrip().endswith("-")     # extra variant on H: Holm shown
+
+
+def test_vendored_gold_file_maps_every_held_out_task_to_one_of_twenty_databases():
+    import glob, json
+    from pathlib import Path
+    from rsi.config import ROOT
+    from rsi.rescore_ablation import GOLD_FILE, tasks_from_gold_file
+    tasks = tasks_from_gold_file(GOLD_FILE)
+    assert len(tasks) == 1034 and tasks["spider_dev_0"].db_id == "concert_singer"
+    sessions = sorted(glob.glob(str(ROOT / "runs_v5" / "s2026121?" / "ablation" / "baseline_H.json")))
+    if not sessions:
+        return
+    ids = {r["task_id"] for r in json.loads(Path(sessions[0]).read_text())["records"]}
+    assert len(ids) == 200 and ids <= set(tasks)
+    assert len({tasks[t].db_id for t in ids}) == 20

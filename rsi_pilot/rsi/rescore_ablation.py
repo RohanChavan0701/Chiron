@@ -15,11 +15,11 @@ submitted, so an empty `pred_sql` means neither a submit nor a run_sql happened)
 Everything here is a re-analysis of committed records. It was not pre-registered; say so
 wherever its numbers appear. The trace statistics use the original single-database verdicts.
 
-Needs: the Spider release under data/spider (dev.json and database/, for gold SQL and database
-ids; the official 1.27 GB archive), the Spider test-suite `database/` folder (separate download
-from github.com/taoyds/test-suite-sql-eval, not committed), and optionally BIRD Mini-Dev under
-data/bird_minidev for the BIRD rows (skipped with a note if absent). Spider train and the split
-files are not needed.
+Needs: the Spider test-suite `database/` folder (1.27 GB, the Google Drive link in the README of
+github.com/taoyds/test-suite-sql-eval, not committed). Spider dev metadata (gold SQL, database id)
+comes from data/spider/dev.json when present, else from the vendored
+third_party/spider_dev_gold/gold_example.txt. BIRD Mini-Dev under data/bird_minidev is optional
+(the BIRD rows are skipped with a note if absent). Spider train and the split files are not needed.
   RSI_HARNESS_KIND=agent RSI_FROZEN=frozen_v5_s20261211.yaml python -m rsi.rescore_ablation \
       --runs runs_v5/s2026121? --testsuite-dir data/testsuite/database --out runs_v5/ablation_testsuite.md
 Without --testsuite-dir only the trace statistics and raw per-database breakdowns are written.
@@ -234,18 +234,38 @@ def load_sessions(run_dirs: list[Path]) -> list[dict]:
     return sorted(sessions, key=lambda s: s["seed"])
 
 
-def load_task_metadata() -> tuple[dict, dict]:
-    """task_id -> Task for Spider dev (required: gold SQL and database id of every H task) and BIRD
-    Mini-Dev (optional: skipped with a note if its folder is absent), from the frozen file's data
-    paths. Lighter than rsi.runner.load_context, which also needs Spider train and the split file."""
+GOLD_FILE = ROOT / "third_party" / "spider_dev_gold" / "gold_example.txt"
+
+
+def tasks_from_gold_file(path: Path) -> dict:
+    """task_id -> Task built from Spider's `gold_example.txt` (one `<sql>\t<db_id>` per dev question,
+    dev.json order). Question text is not in that file and is not needed here."""
+    from rsi.data import Task
+    rows = [l.rsplit("\t", 1) for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
+    bad = [i for i, r in enumerate(rows) if len(r) != 2]
+    if bad:
+        raise SystemExit(f"{path}: lines {bad[:3]} are not '<sql>\\t<db_id>'")
+    return {f"spider_dev_{i}": Task(f"spider_dev_{i}", "spider_dev", db.strip(), "", "", sql.strip())
+            for i, (sql, db) in enumerate(rows)}
+
+
+def load_task_metadata(gold_file: Path | None = None) -> tuple[dict, dict]:
+    """task_id -> Task for Spider dev (gold SQL and database id of every H task) and BIRD Mini-Dev
+    (optional: skipped with a note if its folder is absent), from the frozen file's data paths.
+    Spider dev comes from dev.json when present, else from the vendored gold file (or --gold-file).
+    Lighter than rsi.runner.load_context, which also needs Spider train and the split file."""
     from rsi.config import frozen, resolve
     from rsi.data import load_bird, load_spider
     cfg = frozen()
     spider_dir = resolve(cfg["data"]["spider_dir"])
-    if not (spider_dir / "dev.json").is_file():
-        raise SystemExit(f"{spider_dir / 'dev.json'} not found: unpack the Spider release under data/spider "
-                         "(dev.json, tables.json, database/)")
-    tasks = {t.task_id: t for t in load_spider(spider_dir, "dev")}
+    if gold_file is None and (spider_dir / "dev.json").is_file():
+        tasks = {t.task_id: t for t in load_spider(spider_dir, "dev")}
+    else:
+        gf = Path(gold_file) if gold_file else GOLD_FILE
+        if not gf.is_file():
+            raise SystemExit(f"neither {spider_dir / 'dev.json'} nor {gf} found")
+        tasks = tasks_from_gold_file(gf)
+        print(f"note: Spider dev metadata from {gf.name} (no dev.json)", file=sys.stderr)
     bird_dir = resolve(cfg["data"]["bird_dir"])
     if bird_dir.is_dir():
         try:
@@ -261,12 +281,14 @@ def main() -> None:
     ap.add_argument("--testsuite-dir", default=None, help="Spider test-suite database/ folder")
     ap.add_argument("--out", default=None, help="markdown report path (default runs_v5/ablation_testsuite.md)")
     ap.add_argument("--json", default=None, help="json dump path")
+    ap.add_argument("--gold-file", default=None, help="Spider gold_example.txt to use instead of dev.json "
+                    f"(default when dev.json is absent: {GOLD_FILE.relative_to(ROOT)})")
     args = ap.parse_args()
     dirs = [Path(r) if Path(r).is_absolute() else ROOT / r for r in args.runs]
     sessions = load_sessions(dirs)
     if not sessions:
         raise SystemExit("no ablation/ablation.json under the given runs dirs")
-    tasks, cfg = load_task_metadata()
+    tasks, cfg = load_task_metadata(Path(args.gold_file) if args.gold_file else None)
     gold = {k: t.gold_sql for k, t in tasks.items()}
     db_of = {k: t.db_id for k, t in tasks.items()}
     missing = sorted({r["task_id"] for s in sessions for by in s["results"].values() for recs in by.values()

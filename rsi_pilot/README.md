@@ -505,6 +505,12 @@ scores the last attempted query when nothing is submitted):
 | baseline | B | 27% | 47% | 0.5% |
 | `schema_only` | B | 8% | 8% | 6.2% |
 
+**Per database (post hoc, original verifier, `runs_v5/ablation_perdb_raw.md`).** `schema_only` minus
+baseline on H is positive on 14 of 20 databases, tied on 2, negative on 4; dropping any one database
+leaves +10.1 to +14.6 pp. Largest moves summed over six sessions: `car_1` +32 of 138, `concert_singer`
++22 of 72, `world_1` -10 of 180. Task ids map to databases through the vendored
+`third_party/spider_dev_gold/gold_example.txt` (Spider, CC BY-SA 4.0).
+
 **Pending (CPU only): test-suite re-score.** Run 5's audit found 19% to 25% of raw Spider passes fail
 on Spider's distilled test-suite databases. The table above is raw. `python -m rsi.rescore_ablation
 --runs runs_v5/s2026121? --testsuite-dir data/testsuite/database` re-scores every saved H pass, pairs

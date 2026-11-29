@@ -394,6 +394,14 @@ all (nothing submitted and nothing attempted) rose from 0.5% to 6%. Putting the 
 tools and how often its answer was even runnable. These trace numbers are post hoc and use
 the original single-database verifier.
 
+The gain is broad but not uniform. Joining the records to Spider's database ids, the raw gain
+is positive on 14 of the 20 held-out databases, tied on 2 and negative on 4, and dropping any one
+database leaves +10.1 to +14.6 points. `car_1` went from 13 to 45 passes of 138 across the six
+sessions; `world_1`, the largest held-out database by task count, lost 10 of 180. On BIRD the
+gain is positive on all 11 databases (+20.2 to +24.7 points after dropping any one). The
+per-database table is `rsi_pilot/runs_v5/ablation_perdb_raw.md`; the BIRD breakdown was
+computed on the laptop from the same records and is not yet in a committed report.
+
 Seven of the eighteen evolved harnesses in run 5 reached 56% to 60% without setting this
 field, so the routes those harnesses took are still open, and nothing here says the other
 kept edits hurt. The claim is narrower and, I think, more useful: one transparent edit to the
