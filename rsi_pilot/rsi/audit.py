@@ -33,7 +33,7 @@ def testsuite_pass(ts_dir: Path, db_id: str, gold: str, pred: str, keep_distinct
 
     Uses the same checker (`verifier`) that scored the run, so a disagreement between
     checkers is not counted as a test-suite false positive."""
-    dbs = sorted((ts_dir / db_id).glob("*.sqlite"))
+    dbs = sorted(p for p in (ts_dir / db_id).glob("*.sqlite") if not p.name.startswith("._"))  # skip macOS forks
     if not keep_distinct:
         gold, pred = strip_distinct(gold), strip_distinct(pred)
     checked = 0

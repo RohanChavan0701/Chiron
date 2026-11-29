@@ -82,9 +82,13 @@ def check_budget(budget: float = BUDGET_USD) -> float:
 
 def find_testsuite_dir(root: Path, probe: str = PROBE_DB) -> Path | None:
     """The folder that holds one sub-folder per database (each with .sqlite files), wherever the
-    zip put it: root/database/, root/<name>/database/, or root itself."""
+    zip put it: root/database/, root/<name>/database/, or root itself. Skips macOS zip debris
+    (`__MACOSX/` folders of 212-byte `._*.sqlite` resource forks), which sorts first and
+    otherwise wins: the first run on 2026-11-29 picked it and every pass came out unverifiable."""
     for cand in sorted(Path(root).rglob(probe)):
-        if cand.is_dir() and any(cand.glob("*.sqlite")):
+        if "__MACOSX" in cand.parts or not cand.is_dir():
+            continue
+        if any(not p.name.startswith("._") for p in cand.glob("*.sqlite")):
             return cand.parent
     return None
 

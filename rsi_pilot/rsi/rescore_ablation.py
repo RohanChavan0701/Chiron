@@ -309,6 +309,11 @@ def main() -> None:
             raise SystemExit(f"{ts_dir} is not a directory")
         verdict = lambda db, g, p: testsuite_pass(ts_dir, db, g, p, ev["keep_distinct"], ev["exec_timeout_s"], ev["verifier"])
     a = analyse(sessions, gold, db_of, verdict)
+    if verdict is not None:
+        h = [v for row in a["per_session"] for k, v in row.items() if k != "seed" and k.endswith("/H")]
+        if sum(v["raw"] for v in h) and sum(v["unverifiable"] for v in h) == sum(v["raw"] for v in h):
+            raise SystemExit("every H pass is unverifiable: the test-suite folder holds no usable databases "
+                             f"({ts_dir}); no report written")
     md = report(a)
     out = Path(args.out) if args.out else dirs[0].parent / "ablation_testsuite.md"
     out.write_text(md + "\n")

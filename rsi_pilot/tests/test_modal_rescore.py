@@ -43,6 +43,17 @@ def test_find_testsuite_dir_handles_zip_layouts(tmp_path):
     assert R.find_testsuite_dir(tmp_path / "empty") is None
 
 
+def test_find_testsuite_dir_skips_macosx_resource_forks(tmp_path):
+    junk = tmp_path / "__MACOSX" / "database" / "concert_singer"
+    junk.mkdir(parents=True)
+    (junk / "._concert_singer.sqlite").write_bytes(b"x" * 212)
+    assert R.find_testsuite_dir(tmp_path) is None          # debris alone is not a test suite
+    real = tmp_path / "database" / "concert_singer"
+    real.mkdir(parents=True)
+    (real / "concert_singer.sqlite").write_bytes(b"x")
+    assert R.find_testsuite_dir(tmp_path) == real.parent
+
+
 def test_dirty_tree_patterns_cover_records_and_gold_file():
     assert R.dirty_used_files(" M rsi_pilot/runs_v5/s20261211/ablation/ablation.json\n")
     assert R.dirty_used_files("?? rsi_pilot/third_party/spider_dev_gold/gold_example.txt\n")
