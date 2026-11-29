@@ -166,7 +166,8 @@ def prepare() -> dict:
     ts_root.mkdir(parents=True, exist_ok=True)
     zip_path = Path(WORK) / TESTSUITE_ZIP
     zip_path.parent.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run(["gdown", "--id", TESTSUITE_DRIVE_ID, "-O", str(zip_path)], capture_output=True, text=True)
+    # id is positional: gdown 6.x removed --id (verified 2026-11-29 with gdown 6.5.2)
+    r = subprocess.run(["gdown", TESTSUITE_DRIVE_ID, "-O", str(zip_path)], capture_output=True, text=True)
     if r.returncode != 0 or not zip_path.is_file():
         raise RuntimeError(f"gdown failed: {(r.stdout + r.stderr)[-1500:]}")
     h = hashlib.sha256()
