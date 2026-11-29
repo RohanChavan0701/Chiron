@@ -8,16 +8,20 @@ saved records carry every predicted query, so the stricter comparison needs no n
 this module re-runs rsi.audit.testsuite_pass on each pass and reports the corrected numbers,
 paired per session as the ablation does, plus two post hoc breakdowns the raw report lacks:
 per-database gains and leave-one-database-out means (is the gain one database?), and trace
-statistics (did the agent describe tables before writing SQL; did its final query execute).
+statistics (did the agent describe tables before writing SQL; did its final query execute; was
+there any final scored SQL at all: the harness scores the last attempted query when nothing is
+submitted, so an empty `pred_sql` means neither a submit nor a run_sql happened).
 
 Everything here is a re-analysis of committed records. It was not pre-registered; say so
 wherever its numbers appear. The trace statistics use the original single-database verdicts.
 
-Needs the Spider test-suite `database/` folder (about 2 GB, not committed) and the run-5 data
-for task metadata (gold SQL, database id), i.e. one seed's run-5 environment:
-  RSI_HARNESS_KIND=agent RSI_FROZEN=frozen_v5_s20261211.yaml RSI_SPLITS=splits_v5_s20261211.json \
-  RSI_RUNS=runs_v5/s20261211 python -m rsi.rescore_ablation --testsuite-dir data/testsuite/database \
-      --runs runs_v5/s2026121? --out runs_v5/ablation_testsuite.md
+Needs: the Spider release under data/spider (dev.json and database/, for gold SQL and database
+ids; the official 1.27 GB archive), the Spider test-suite `database/` folder (separate download
+from github.com/taoyds/test-suite-sql-eval, not committed), and optionally BIRD Mini-Dev under
+data/bird_minidev for the BIRD rows (skipped with a note if absent). Spider train and the split
+files are not needed.
+  RSI_HARNESS_KIND=agent RSI_FROZEN=frozen_v5_s20261211.yaml python -m rsi.rescore_ablation \
+      --runs runs_v5/s2026121? --testsuite-dir data/testsuite/database --out runs_v5/ablation_testsuite.md
 Without --testsuite-dir only the trace statistics and raw per-database breakdowns are written.
 """
 from __future__ import annotations
@@ -184,11 +188,12 @@ def report(a: dict, primary: str = "schema_only") -> str:
               "| Variant/split | Per-session net tasks | Mean pp | SD pp | +/- sessions | p | p (Holm) |",
               "|---|---|---|---|---|---|---|"]
     for k, v in a["paired"].items():
-        ph = a["holm_H"].get(k.split("/")[0])
+        name, split = k.split("/")
+        ph = a["holm_H"].get(k) if split == "H" and name != primary else None   # holm_H is keyed "name/H"
         lines.append(f"| {k} | {', '.join(f'{x:+d}' for x in v['net'])} | {v['pp_mean']:+.1f} | {v['pp_sd']:.1f} | "
-                     f"{v['positive']}/{v['negative']} | {v['p']:.3f} | {f'{ph:.3f}' if ph is not None and not k.startswith(primary) else '-'} |")
+                     f"{v['positive']}/{v['negative']} | {v['p']:.3f} | {f'{ph:.3f}' if ph is not None else '-'} |")
     lines += ["", "## Trace statistics (mean over sessions, original verdicts)", "",
-              "| Harness | Split | describe before first SQL | final query fails to execute | no SQL submitted | out of steps | tool calls/task |",
+              "| Harness | Split | describe before first SQL | final query fails to execute | no final scored SQL | out of steps | tool calls/task |",
               "|---|---|---|---|---|---|---|"]
     for name, by_split in a["traces"].items():
         for split, rows in by_split.items():
@@ -229,6 +234,27 @@ def load_sessions(run_dirs: list[Path]) -> list[dict]:
     return sorted(sessions, key=lambda s: s["seed"])
 
 
+def load_task_metadata() -> tuple[dict, dict]:
+    """task_id -> Task for Spider dev (required: gold SQL and database id of every H task) and BIRD
+    Mini-Dev (optional: skipped with a note if its folder is absent), from the frozen file's data
+    paths. Lighter than rsi.runner.load_context, which also needs Spider train and the split file."""
+    from rsi.config import frozen, resolve
+    from rsi.data import load_bird, load_spider
+    cfg = frozen()
+    spider_dir = resolve(cfg["data"]["spider_dir"])
+    if not (spider_dir / "dev.json").is_file():
+        raise SystemExit(f"{spider_dir / 'dev.json'} not found: unpack the Spider release under data/spider "
+                         "(dev.json, tables.json, database/)")
+    tasks = {t.task_id: t for t in load_spider(spider_dir, "dev")}
+    bird_dir = resolve(cfg["data"]["bird_dir"])
+    if bird_dir.is_dir():
+        try:
+            tasks.update({t.task_id: t for t in load_bird(bird_dir, cfg["data"].get("bird_json"))})
+        except FileNotFoundError as e:
+            print(f"note: BIRD skipped ({e})", file=sys.stderr)
+    return tasks, cfg
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m rsi.rescore_ablation")
     ap.add_argument("--runs", nargs="+", required=True, help="run-5 seed dirs holding ablation/")
@@ -240,15 +266,23 @@ def main() -> None:
     sessions = load_sessions(dirs)
     if not sessions:
         raise SystemExit("no ablation/ablation.json under the given runs dirs")
-    from rsi.runner import load_context
-    ctx = load_context()
-    tasks = {t.task_id: t for ts in ctx.tasks.values() for t in ts}
+    tasks, cfg = load_task_metadata()
     gold = {k: t.gold_sql for k, t in tasks.items()}
     db_of = {k: t.db_id for k, t in tasks.items()}
+    missing = sorted({r["task_id"] for s in sessions for by in s["results"].values() for recs in by.values()
+                      for r in recs} - set(tasks))
+    if missing:
+        print(f"note: {len(missing)} task ids have no metadata (BIRD data absent?), e.g. {missing[:3]}; "
+              "their split is skipped", file=sys.stderr)
+        for s in sessions:
+            for by in s["results"].values():
+                for split in list(by):
+                    if any(r["task_id"] not in tasks for r in by[split]):
+                        del by[split]
     verdict = None
     if args.testsuite_dir:
         from rsi.audit import testsuite_pass
-        ts_dir, ev = Path(args.testsuite_dir), ctx.cfg["eval"]
+        ts_dir, ev = Path(args.testsuite_dir), cfg["eval"]
         if not ts_dir.is_dir():
             raise SystemExit(f"{ts_dir} is not a directory")
         verdict = lambda db, g, p: testsuite_pass(ts_dir, db, g, p, ev["keep_distinct"], ev["exec_timeout_s"], ev["verifier"])

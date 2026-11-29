@@ -389,8 +389,8 @@ The saved traces say what changed, and it is not quite "the model lacked the sch
 baseline could fetch it, table by table. With the schema up front, the share of Spider
 episodes that called `describe` before writing any SQL fell from 60% to 17%, and the share
 whose final scored query failed to execute fell from 25% to 4%. On BIRD the same two numbers
-went from 27% to 8% and from 47% to 8%, while the share of tasks where the agent submitted no
-query at all rose from 0.5% to 6%. Putting the schema up front changed how the agent used its
+went from 27% to 8% and from 47% to 8%, while the share of tasks that ended with no scored query at
+all (nothing submitted and nothing attempted) rose from 0.5% to 6%. Putting the schema up front changed how the agent used its
 tools and how often its answer was even runnable. These trace numbers are post hoc and use
 the original single-database verifier.
 

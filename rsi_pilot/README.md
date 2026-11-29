@@ -495,9 +495,10 @@ arms') and half of prediction 4 (`sample_rows_only` +4 to +9 pp) were wrong.
 **What the traces show (post hoc, not pre-registered, original single-database verifier; computed from
 the committed `runs_v5/s*/ablation/*_{H,B}.json` records, mean over the six sessions).** The baseline
 could fetch the schema table by table; the variant changed how the agent used its tools and how often
-its answer executed:
+its answer executed. "No final scored SQL" means neither a submit nor a `run_sql` happened (the harness
+scores the last attempted query when nothing is submitted):
 
-| Harness | Split | `describe` before first SQL | Final query fails to execute | No SQL submitted |
+| Harness | Split | `describe` before first SQL | Final query fails to execute | No final scored SQL |
 |---|---|---|---|---|
 | baseline | H | 60% | 25% | 0.3% |
 | `schema_only` | H | 17% | 4% | 0.8% |

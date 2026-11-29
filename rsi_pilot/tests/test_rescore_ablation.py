@@ -68,3 +68,20 @@ def test_analyse_and_report_paired_over_sessions():
     md = report(a)
     assert "test-suite-corrected" in md and "| schema_only/H |" in md and "Per database" in md
     assert "not pre-registered" in md
+
+
+def test_holm_shown_only_on_non_primary_H_rows():
+    db = {f"t{i}": "x" for i in range(4)}
+    gold = {k: "G" for k in db}
+    def session(seed):
+        base = [rec(f"t{i}", i < 1, sql=f"b{i}") for i in range(4)]
+        so = [rec(f"t{i}", i < 2, sql=f"s{i}") for i in range(4)]
+        st = [rec(f"t{i}", i < 3, sql=f"k{i}") for i in range(4)]
+        return {"seed": seed, "results": {"baseline": {"H": base, "B": base}, "schema_only": {"H": so, "B": so},
+                                          "steps_only": {"H": st, "B": st}}}
+    a = analyse([session(1), session(2)], gold, db, None)
+    md = report(a)
+    rows = {ln.split("|")[1].strip(): ln for ln in md.splitlines() if ln.startswith("| ") and "/" in ln.split("|")[1]}
+    assert rows["schema_only/H"].rstrip("|").rstrip().endswith("-")        # primary: uncorrected
+    assert rows["steps_only/B"].rstrip("|").rstrip().endswith("-")         # BIRD rows never Holm
+    assert not rows["steps_only/H"].rstrip("|").rstrip().endswith("-")     # extra variant on H: Holm shown
