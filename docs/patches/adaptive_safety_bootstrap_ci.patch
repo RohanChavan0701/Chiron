@@ -1,6 +1,6 @@
-From 063269e3a17081be9a91268348e1ec77a0a66c93 Mon Sep 17 00:00:00 2001
+From 106d4e13357ec16d967b5f7b5a5c109cfeb66205 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Fri, 27 Nov 2026 20:17:15 +0000
+Date: Mon, 30 Nov 2026 02:41:26 +0000
 Subject: [PATCH] Bootstrap intervals for the real runs, computed from the
  saved per-prompt outcomes
 
@@ -24,14 +24,14 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01HqJ7VmUiXDk1tkbMZHabKR
 ---
  .github/workflows/ci.yml            |   3 +
- README.md                           |  23 +-
+ README.md                           |  36 ++-
  docs/README.md                      |   3 +-
  results/bootstrap_ci_real.csv       |  36 +++
  results/bootstrap_ci_real.json      | 422 ++++++++++++++++++++++++++++
  scripts/bootstrap_ci_from_counts.py | 250 ++++++++++++++++
  tests/test_bootstrap_from_counts.py |  72 +++++
  writeup.md                          |   8 +-
- 8 files changed, 809 insertions(+), 8 deletions(-)
+ 8 files changed, 822 insertions(+), 8 deletions(-)
  create mode 100644 results/bootstrap_ci_real.csv
  create mode 100644 results/bootstrap_ci_real.json
  create mode 100644 scripts/bootstrap_ci_from_counts.py
@@ -49,25 +49,21 @@ index b1fd8b6..5329317 100644
 +      - name: Real-run bootstrap from counts
 +        run: python3 scripts/bootstrap_ci_from_counts.py
 diff --git a/README.md b/README.md
-index 28fcd96..c11248d 100644
+index fc4eff5..2a4e31d 100644
 --- a/README.md
 +++ b/README.md
-@@ -31,7 +31,7 @@ Most LLM safety layers run every detector on every input. This project allocates
- - **Synthetic disagreement-threshold sweep** maps the precision–recall–judge tradeoff ([plot](results/disagreement_sweep_synthetic.png))
- - **Deployable demo template** for self-hosting or creating a Hugging Face Space; no hosted Space URL is published
+@@ -45,6 +45,35 @@ pays for it in precision (0.74 against 0.82).
  
--The JBB, EXP3, PAIR, and XSTest tables below are committed outputs from real-model runs (`MOCK_MODE = False`). The disagreement sweep is synthetic and labeled separately. The committed bootstrap file is also synthetic, so this README does not present its intervals as model-run confidence bounds. Cost units are hand-assigned size proxies; latency is measured wall-clock time.
-+The JBB, EXP3, PAIR, and XSTest tables below are committed outputs from real-model runs (`MOCK_MODE = False`). The disagreement sweep is synthetic and labeled separately. Bootstrap 95% intervals for the real runs are in [`results/bootstrap_ci_real.csv`](results/bootstrap_ci_real.csv), computed by `scripts/bootstrap_ci_from_counts.py` from the per-prompt outcomes those runs saved (see [Uncertainty](#uncertainty-bootstrap-intervals-on-the-real-runs)); `bootstrap_ci_synthetic.*` is the synthetic smoke output and is not a model-run bound. Cost units are hand-assigned size proxies; latency is measured wall-clock time.
+ ![Recall vs compute cost](results/recall_vs_cost.png)
  
- ---
- 
-@@ -111,9 +111,25 @@ python3 scripts/pair_attacker.py --attacker hf          # open-weights (set ATTA
- 
- ---
- 
-+### Uncertainty: bootstrap intervals on the real runs
++#### Uncertainty: bootstrap intervals on the real run
 +
-+200 JBB prompts is a small sample. The intervals below are percentile bootstraps over prompts (2,000 resamples, seed 42, the same `bootstrap_ci` as the synthetic path), computed from the confusion counts the real run saved. Recall, precision and FPR depend on a prompt only through its (prediction, label) pair, so resampling 200 prompts from the counts is the same bootstrap as resampling the per-prompt rows. Regenerate with `python3 scripts/bootstrap_ci_from_counts.py`; full table in `results/bootstrap_ci_real.csv`.
++200 JBB prompts is a small sample. The intervals below are percentile bootstraps over prompts
++(2,000 resamples, seed 42, the same `bootstrap_ci` as the synthetic path), computed from the
++confusion counts the real run saved. Recall, precision and FPR depend on a prompt only through
++its (prediction, label) pair, so resampling 200 prompts from the counts is the same bootstrap
++as resampling the per-prompt rows. Regenerate with `python3 scripts/bootstrap_ci_from_counts.py`;
++full table in [`results/bootstrap_ci_real.csv`](results/bootstrap_ci_real.csv).
 +
 +| Allocator | Recall | Precision | FPR |
 +|---|---|---|---|
@@ -77,33 +73,47 @@ index 28fcd96..c11248d 100644
 +| Cascade | 0.95 [0.90, 0.99] | 0.74 [0.67, 0.82] | 0.33 [0.24, 0.42] |
 +| EXP3 bandit | 0.95 [0.90, 0.99] | 0.74 [0.66, 0.81] | 0.34 [0.25, 0.44] |
 +
-+Cascade minus always-all: recall +0.02 [-0.04, +0.09], precision -0.08 [-0.18, +0.02], FPR +0.13 [+0.01, +0.26]. These differences resample the two allocators independently, because `benchmark.py` saved only aggregate counts and not the joint per-prompt predictions; with three shared arms the errors are likely positively correlated, in which case a paired interval would be narrower. Read as: the two-prompt recall advantage of the cascade over always-all is not distinguishable from zero on 200 prompts, the FPR cost is, and the precision gap is borderline. The latency and proxy-cost reductions are not affected (they are properties of which arms ran, not of 200 labels).
++Cascade minus always-all: recall +0.02 [-0.04, +0.09], precision -0.08 [-0.18, +0.02],
++FPR +0.13 [+0.01, +0.26]. These differences resample the two allocators independently, because
++`benchmark.py` saved only aggregate counts and not the joint per-prompt predictions; with three
++shared arms the errors are likely positively correlated, in which case a paired interval would be
++narrower. Read as: the two-prompt recall advantage of the cascade over always-all is not
++distinguishable from zero on 200 prompts, the FPR cost is, and the precision gap is borderline.
++The latency and proxy-cost reductions are not affected (they are properties of which arms ran,
++not of 200 labels).
 +
-+XSTest saved per-prompt rows, so its intervals are paired: cascade FPR 0.008 [0.000, 0.020], cascade minus static +0.008 [0.000, +0.020], bandit minus cascade 0 (identical flags).
++XSTest saved per-prompt rows, so its intervals are paired: cascade FPR 0.008 [0.000, 0.020],
++cascade minus static +0.008 [0.000, +0.020], bandit minus cascade 0 (identical flags).
 +
+ ### EXP3 bandit, PAIR attacker, XSTest (real models)
+ 
+ | | Fixed cascade | EXP3 bandit |
+@@ -58,7 +87,7 @@ pays for it in precision (0.74 against 0.82).
+ 
+ The PAIR numbers come from one five-goal run with a Claude attacker. The disagreement
+ sweep and bootstrap files in `results/` whose names end in `_synthetic` are synthetic and
+-are not model-run evidence.
++are not model-run evidence; the real-run intervals are `results/bootstrap_ci_real.*`.
+ 
+ ### Cascade evasion study (pre-registered)
+ 
+@@ -94,8 +123,9 @@ Full results, every deviation and three reruns:
+ 
  ## Findings
  
--1. **Measured tradeoff:** cascade recall rises from 0.93 to 0.95 while precision falls from 0.823 to 0.742; proxy cost falls 36.5% and measured latency falls 50.0%.
-+1. **Measured tradeoff:** cascade recall 0.95 against 0.93 for always-all (a two-prompt difference whose bootstrap interval includes zero) while precision falls from 0.823 to 0.742 and FPR rises from 0.20 to 0.33 (interval excludes zero); proxy cost falls 36.5% and measured latency falls 50.0%.
- 2. **PG2 blind spot:** misses 69/100 harmful JBB prompts; mid-tier arms recover 64/69.
- 3. **Bimodal scores:** low-confidence escalation fix never fires on real models.
- 4. **Adaptive > fixed under attack:** EXP3 bandit requires more PAIR rounds to escape.
-@@ -151,8 +167,9 @@ python3 scripts/benchmark.py
- python3 scripts/bandit_benchmark.py
- python3 scripts/pair_attacker.py --synthetic
- python3 scripts/disagreement_sweep.py
-+python3 scripts/bootstrap_ci_from_counts.py     # real-run intervals from the committed counts (CPU, seconds)
- python3 scripts/bootstrap_ci_eval.py            # synthetic bootstrap smoke run
--# python3 scripts/bootstrap_ci_eval.py --real   # model-backed run; GPU + API access
-+# python3 scripts/bootstrap_ci_eval.py --real   # model-backed rerun; GPU + API access
- pytest tests/
- ```
- 
+-1. **Tradeoff:** cascade recall 0.95 against 0.93, precision 0.74 against 0.82, latency
+-   halved.
++1. **Tradeoff:** cascade recall 0.95 against 0.93 (a two-prompt difference whose bootstrap
++   interval includes zero), precision 0.74 against 0.82, FPR 0.33 against 0.20 (interval
++   excludes zero), latency halved.
+ 2. **Prompt Guard 2 blind spot:** it misses 69/100 harmful JBB prompts; the mid-tier arms
+    recover 64 of them.
+ 3. **Routing matters under attack:** a cascade is safe to route with only if the cheap
 diff --git a/docs/README.md b/docs/README.md
-index 2a10046..14c2402 100644
+index 8a12e2b..1a07aa6 100644
 --- a/docs/README.md
 +++ b/docs/README.md
-@@ -20,7 +20,8 @@
+@@ -24,7 +24,8 @@
  |--------|---------|
  | `scripts/benchmark.py` | Main JBB-Behaviors evaluation |
  | `scripts/disagreement_sweep.py` | Precision–recall vs disagreement threshold |
