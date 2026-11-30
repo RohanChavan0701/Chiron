@@ -40,6 +40,11 @@ Working branch: `claude/laughing-ritchie-zafhnk`, open as PR RohanChavan0701/Chi
   CPU only: `python -m rsi.rescore_ablation` re-scores the saved ablation predictions on Spider's
   distilled test suites and adds per-database breakdowns; it needs `data/testsuite/database`
   (laptop archive). The write-up (`docs/writeup/post.md`) now carries the ablation section.
+- 2026-11-29, re-score done (Modal, CPU, two runs, launcher worst case 0.88 USD each): the
+  `schema_only` Spider gain holds at +11.4 pp test-suite-corrected (raw +11.6; 37.0% to 48.4%,
+  6 of 6 sessions, p = 0.031); the other three fields fall to -0.8 to +1.0 pp. Post hoc, not
+  pre-registered. Report: `rsi_pilot/runs_v5/ablation_testsuite.md`; folded into the write-up and
+  READMEs. Nothing is running on Modal.
 - Untracked drafts from 2026-11-09 (`rsi_pilot/PREDICTION_run6.md`, `frozen_v6_smoke.yaml`)
   are stale: run 6 was redesigned (`RUN6_DESIGN.md`) and run. Delete or keep out of git.
 
