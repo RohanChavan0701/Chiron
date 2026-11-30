@@ -45,8 +45,8 @@ Working branch: `claude/laughing-ritchie-zafhnk`, open as PR RohanChavan0701/Chi
   6 of 6 sessions, p = 0.031); the other three fields fall to -0.8 to +1.0 pp. Post hoc, not
   pre-registered. Report: `rsi_pilot/runs_v5/ablation_testsuite.md`; folded into the write-up and
   READMEs. Nothing is running on Modal.
-- Untracked drafts from 2026-11-09 (`rsi_pilot/PREDICTION_run6.md`, `frozen_v6_smoke.yaml`)
-  are stale: run 6 was redesigned (`RUN6_DESIGN.md`) and run. Delete or keep out of git.
+- Stale drafts from 2026-11-09 (`rsi_pilot/PREDICTION_run6.md`, `frozen_v6_smoke.yaml`): run 6
+  was redesigned (`RUN6_DESIGN.md`) and run. Deleted 2026-11-29; recoverable from `ab7b534`.
 
 ## Rules that hold in every phase
 
